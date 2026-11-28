@@ -17,9 +17,9 @@ name = "g3_route_transitions"
 path = "src/lib.rs"
 
 [dependencies]
-dioxus = { version = "=0.8.0-alpha.3", features = ["router"] }
+dioxus = { version = "=0.8.0-alpha.4", features = ["router"] }
 g3-route-transitions-macros = { version = "0.5.1", path = "macros" }
-manganis = "=0.8.0-alpha.3"
+manganis = "=0.8.0-alpha.4"
 g3-native-plugins = { version = "0.4.0", default-features = false, optional = true }
 
 [features]
@@ -33,7 +33,7 @@ web-sys = { version = "0.3.102", features = ["Navigator", "Performance", "Window
 
 [dev-dependencies]
 # Renders regions to HTML in tests/regions.rs.
-dioxus-ssr = "=0.8.0-alpha.3"
+dioxus-ssr = "=0.8.0-alpha.4"
 tokio = { version = "1", features = ["rt", "macros", "time"] }
 trybuild = "1"
 
