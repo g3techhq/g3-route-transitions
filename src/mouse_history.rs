@@ -153,8 +153,10 @@ where
     }
     let from = current.to_string();
     let to = next.map(|next| next.to_string());
-    crate::run_animated_navigation(animation, &from, to.as_deref(), || navigator.go_forward())
-        .await;
+    crate::run_animated_navigation(animation, &from, to.as_deref(), move || {
+        navigator.go_forward()
+    })
+    .await;
     true
 }
 

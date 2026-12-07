@@ -129,21 +129,85 @@ async fn wait_for(
     false
 }
 
+/// Where a navigation run in its own task has got to, shared with the
+/// handler's task, which changes the route.
+#[derive(Clone, Copy, PartialEq)]
+enum Step {
+    Capturing,
+    /// The transition asks the handler's task to change the route.
+    Navigate,
+    Navigated,
+    Finished,
+}
+
 /// Navigate with a View Transition in the engine. Without a native document
 /// (another renderer) it only navigates.
+///
+/// The transition runs in a task of its own: navigating unmounts the page
+/// being left, and with it the task of the handler that called this, so a
+/// transition run there would stop, frozen on the old page, at its first wait
+/// after the route changed. The route itself changes here, in the handler's
+/// task, beneath the router whose navigator resolves it.
 pub(crate) async fn run(
-    animation: &str,
-    platform: &str,
-    from: &str,
-    to: Option<&str>,
-    surface: &str,
-    mut navigate: impl FnMut(),
+    animation: &'static str,
+    platform: &'static str,
+    from: String,
+    to: Option<String>,
+    surface: String,
+    mut navigate: impl FnMut() + 'static,
 ) {
     let Some(handle) = try_consume_context::<DocumentHandle>() else {
         navigate();
         return;
     };
+    let step = std::rc::Rc::new(std::cell::Cell::new(Step::Capturing));
+    let shared = step.clone();
+    dioxus::core::spawn_forever(async move {
+        transition(
+            handle,
+            animation,
+            platform,
+            &from,
+            to.as_deref(),
+            &surface,
+            &shared,
+        )
+        .await;
+        shared.set(Step::Finished);
+    });
+    loop {
+        match step.get() {
+            Step::Navigate => {
+                navigate();
+                step.set(Step::Navigated);
+            }
+            Step::Finished => return,
+            Step::Capturing | Step::Navigated => {}
+        }
+        dioxus_timers::sleep(Duration::from_millis(1)).await;
+    }
+}
 
+/// Ask the handler's task to change the route, and wait until it has (or
+/// has gone, unmounted).
+async fn navigate_from(step: &std::cell::Cell<Step>) {
+    step.set(Step::Navigate);
+    let mut waited = Duration::ZERO;
+    while step.get() == Step::Navigate && waited < UNPAINTED_PAGE {
+        dioxus_timers::sleep(Duration::from_millis(1)).await;
+        waited += Duration::from_millis(1);
+    }
+}
+
+async fn transition(
+    handle: DocumentHandle,
+    animation: &str,
+    platform: &str,
+    from: &str,
+    to: Option<&str>,
+    surface: &str,
+    step: &std::cell::Cell<Step>,
+) {
     // Describe the navigation, flush styles so the names it grants exist,
     // and capture the old page.
     let started = with_document(&handle, |document| {
@@ -180,7 +244,7 @@ pub(crate) async fn run(
             document.view_transition_ready_for_update()
         })
         .await;
-        navigate();
+        navigate_from(step).await;
         if captured {
             // Let the router render the new page, then animate to it.
             dioxus_timers::sleep(FRAME).await;
@@ -201,7 +265,7 @@ pub(crate) async fn run(
             .await;
         }
     } else {
-        navigate();
+        navigate_from(step).await;
     }
 
     // Clear what the navigation left on the root element.

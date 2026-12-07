@@ -585,8 +585,19 @@ pub fn RouteTransitionStyles(children: Element) -> Element {
     #[cfg(feature = "timing")]
     use_hook(timing::listen);
 
-    rsx! {
+    // Dioxus Native loads no asset stylesheets: the text goes in instead.
+    // It renders no server markup, so there is nothing to hydrate.
+    #[cfg(feature = "native")]
+    let stylesheet = rsx! {
+        document::Style { {include_str!("../assets/route_transitions.css")} }
+    };
+    #[cfg(not(feature = "native"))]
+    let stylesheet = rsx! {
         document::Link { rel: "stylesheet", href: ROUTE_TRANSITIONS_CSS }
+    };
+
+    rsx! {
+        {stylesheet}
         {children}
     }
 }
@@ -1217,7 +1228,7 @@ async fn run_animated_navigation(
     animation: NavigationTransition,
     from: &str,
     to: Option<&str>,
-    mut navigate: impl FnMut(),
+    mut navigate: impl FnMut() + 'static,
 ) {
     #[cfg(feature = "timing")]
     timing::listen();
@@ -1230,9 +1241,9 @@ async fn run_animated_navigation(
             native::run(
                 animation.data_value(),
                 platform().data_value(),
-                from,
-                to,
-                &surface_selector(),
+                from.to_string(),
+                to.map(str::to_string),
+                surface_selector(),
                 navigate,
             )
             .await;
@@ -1324,11 +1335,14 @@ where
     let navigator = navigator();
     let from = current_route.to_string();
     let route = route.to_string();
-    let commit = || {
-        if replace {
-            _ = navigator.replace(route.clone());
-        } else {
-            _ = navigator.push(route.clone());
+    let commit = {
+        let route = route.clone();
+        move || {
+            if replace {
+                _ = navigator.replace(route.clone());
+            } else {
+                _ = navigator.push(route.clone());
+            }
         }
     };
     if animation == NavigationTransition::Instant {
@@ -1338,7 +1352,7 @@ where
     // A Back started before the route changes waits for it (see
     // `try_animated_back`).
     let mut pending = pending::PendingRouteChange::start();
-    run_animated_navigation(animation, &from, Some(&route), || {
+    run_animated_navigation(animation, &from, Some(&route), move || {
         commit();
         pending.finish();
     })
@@ -1375,7 +1389,7 @@ where
         return true;
     }
     let from = current_route.to_string();
-    run_animated_navigation(animation, &from, None, || navigator.go_back()).await;
+    run_animated_navigation(animation, &from, None, move || navigator.go_back()).await;
     true
 }
 
