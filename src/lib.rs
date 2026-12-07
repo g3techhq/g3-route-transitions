@@ -151,6 +151,8 @@
 mod back_layer;
 mod browser_history;
 mod mouse_history;
+#[cfg(feature = "native")]
+mod native;
 mod pending;
 
 pub use back_layer::use_native_back_layer;
@@ -1219,6 +1221,28 @@ async fn run_animated_navigation(
 ) {
     #[cfg(feature = "timing")]
     timing::listen();
+    // Dioxus Native runs no script: the engine runs the View Transition.
+    #[cfg(feature = "native")]
+    {
+        if animation == NavigationTransition::Instant {
+            navigate();
+        } else {
+            native::run(
+                animation.data_value(),
+                platform().data_value(),
+                from,
+                to,
+                &surface_selector(),
+                navigate,
+            )
+            .await;
+        }
+        return;
+    }
+    #[cfg_attr(
+        feature = "native",
+        allow(unreachable_code, reason = "The script path.")
+    )]
     let script = navigate_script(animation, platform(), from, to);
     let mut transition = eval(&script);
     let mut navigated = false;

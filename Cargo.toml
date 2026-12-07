@@ -21,12 +21,30 @@ dioxus = { version = "=0.8.0-alpha.4", features = ["router"] }
 g3-route-transitions-macros = { version = "0.5.1", path = "macros" }
 manganis = "=0.8.0-alpha.4"
 g3-native-plugins = { version = "0.4.0", default-features = false, optional = true }
+dioxus-timers = { version = "=0.8.0-alpha.4", optional = true }
 
 [features]
 default = []
 native-back = ["dep:g3-native-plugins", "g3-native-plugins/back-button"]
 # Log how long each phase of every animated navigation took, through `tracing`.
 timing = ["dioxus/logger"]
+# Dioxus Native (Blitz): run View Transitions in the engine from Rust, with
+# the same stylesheet, instead of the navigate script (there is no script).
+native = ["dep:blitz-dom", "dep:dioxus-native-dom", "dep:dioxus-timers"]
+
+# Dioxus Native's document, for the `native` feature: the g3 fork of Blitz
+# (Gateway3B/blitz, branch g3), which implements same-document View
+# Transitions. It needs a nightly toolchain, like g3-ui's `native`.
+[dependencies.blitz-dom]
+git = "https://github.com/Gateway3B/blitz"
+branch = "g3"
+default-features = false
+optional = true
+
+[dependencies.dioxus-native-dom]
+git = "https://github.com/Gateway3B/blitz"
+branch = "g3"
+optional = true
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 web-sys = { version = "0.3.102", features = ["Navigator", "Performance", "Window"] }
@@ -49,6 +67,7 @@ dioxus = { git = "https://github.com/Gateway3B/dioxus", branch = "main" }
 dioxus-signals = { git = "https://github.com/Gateway3B/dioxus", branch = "main" }
 manganis = { git = "https://github.com/Gateway3B/dioxus", branch = "main" }
 dioxus-ssr = { git = "https://github.com/Gateway3B/dioxus", branch = "main" }
+dioxus-timers = { git = "https://github.com/Gateway3B/dioxus", branch = "main" }
 # g3 crates are not published until Dioxus 0.8.0:
 g3-native-plugins = { git = "https://github.com/g3techhq/g3-native-plugins", branch = "main" }
 

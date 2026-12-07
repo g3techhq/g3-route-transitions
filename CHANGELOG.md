@@ -8,6 +8,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- A `native` feature for Dioxus Native (the Gateway3B fork of Blitz), which
+  runs no script: the engine runs the View Transition, driven from Rust, with
+  the same stylesheet and so the same motion. The navigation is described on
+  the root element as the script describes it, the old page is captured, the
+  route changes, and the new page animates in; a page that never paints still
+  navigates.
+
 - `use_mouse_history_buttons::<Route>()` connects the mouse's Back and
   Forward side buttons in a desktop app, where the router keeps history in
   memory and the web view ignores them. Back animates as `try_animated_back`
