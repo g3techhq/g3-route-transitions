@@ -1636,7 +1636,11 @@ fn use_native_back<Route>(layer_open: bool)
 where
     Route: Routable + RouteTransitions,
 {
-    #[cfg(any(target_os = "android", target_os = "ios"))]
+    // Dioxus Native has no script or web view: its own Back handler instead.
+    #[cfg(feature = "native")]
+    native::use_back::<Route>(layer_open);
+
+    #[cfg(all(any(target_os = "android", target_os = "ios"), not(feature = "native")))]
     {
         use g3_native_plugins::{BackButton, NativePlugins};
         use std::{cell::Cell, rc::Rc};
@@ -1714,7 +1718,7 @@ where
         });
     }
 
-    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    #[cfg(not(any(feature = "native", target_os = "android", target_os = "ios")))]
     let _ = layer_open;
 }
 
@@ -2378,8 +2382,19 @@ mod tests {
             .split("fn use_native_back<Route>(layer_open: bool)")
             .nth(1)
             .expect("the hooks share one body");
-        assert!(hook.contains("#[cfg(any(target_os = \"android\", target_os = \"ios\"))]"));
-        assert!(hook.contains("#[cfg(not(any(target_os = \"android\", target_os = \"ios\")))]"));
+        // The web views take Back through the plugin, Dioxus Native through
+        // its own handler, and other targets not at all.
+        assert!(hook.contains(
+            "#[cfg(all(any(target_os = \"android\", target_os = \"ios\"), not(feature = \"native\")))]"
+        ));
+        assert!(
+            hook.contains(
+                "#[cfg(feature = \"native\")]\n    native::use_back::<Route>(layer_open);"
+            )
+        );
+        assert!(hook.contains(
+            "#[cfg(not(any(feature = \"native\", target_os = \"android\", target_os = \"ios\")))]"
+        ));
         assert!(!production_source.contains("native-back\", target_os = \"android\")"));
     }
 

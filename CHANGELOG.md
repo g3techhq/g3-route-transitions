@@ -13,7 +13,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the same stylesheet and so the same motion. The navigation is described on
   the root element as the script describes it, the old page is captured, the
   route changes, and the new page animates in; a page that never paints still
-  navigates.
+  navigates. With `native-back` too, the system's Back pops the router with
+  its reverse animation through Dioxus Native's Back handler, and with nothing
+  to pop falls to the platform (the app goes to the background on Android).
 
 - `use_mouse_history_buttons::<Route>()` connects the mouse's Back and
   Forward side buttons in a desktop app, where the router keeps history in

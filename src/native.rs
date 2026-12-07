@@ -283,3 +283,33 @@ async fn transition(
     })
     .await;
 }
+
+/// The `native-back` hooks on Dioxus Native: the system's Back pops the
+/// router with its reverse animation while it can go back. With nothing to
+/// pop, Back falls to the page: Blitz closes an open popover, and otherwise
+/// the app goes to the background, as Android does with a Back nothing
+/// handled. (`layer_open` is not used yet: a layer that should close on Back
+/// takes it with its own `dioxus_native_dom::use_back_handler`.)
+#[cfg(feature = "native-back")]
+pub(crate) fn use_back<Route>(layer_open: bool)
+where
+    Route: Routable + crate::RouteTransitions,
+{
+    let _ = layer_open;
+    let navigator = navigator();
+    // One pop at a time: a press while one runs is taken and dropped.
+    let mut popping = use_signal(|| false);
+    dioxus_native_dom::use_back_handler(move || {
+        if !navigator.can_go_back() {
+            return false;
+        }
+        if !*popping.peek() {
+            popping.set(true);
+            spawn(async move {
+                crate::try_animated_back::<Route>().await;
+                popping.set(false);
+            });
+        }
+        true
+    });
+}
