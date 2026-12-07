@@ -208,8 +208,8 @@ async fn transition(
     surface: &str,
     step: &std::cell::Cell<Step>,
 ) {
-    // Describe the navigation, flush styles so the names it grants exist,
-    // and capture the old page.
+    // Describe the navigation and start the transition: the engine captures
+    // the old page at its next pass, with the names the description grants.
     let started = with_document(&handle, |document| {
         let Some(root) = document.try_root_element().map(|root| root.id) else {
             return false;
@@ -232,8 +232,6 @@ async fn transition(
             }
         }
         drop(mutator);
-        let time = document.last_animation_time();
-        document.resolve(time);
         document.start_view_transition()
     })
     .await;
@@ -242,6 +240,7 @@ async fn transition(
         // A page that never paints never captures: navigate without it.
         let captured = wait_for(&handle, UNPAINTED_PAGE, |document| {
             document.view_transition_ready_for_update()
+                || document.view_transition_phase().is_none()
         })
         .await;
         navigate_from(step).await;
@@ -254,8 +253,6 @@ async fn transition(
                     let incoming = surface_background(document, surface);
                     document.set_style_property(root, PROPERTIES[1], &incoming);
                 }
-                let time = document.last_animation_time();
-                document.resolve(time);
                 document.view_transition_update_done();
             })
             .await;
