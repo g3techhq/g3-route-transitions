@@ -16,6 +16,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   navigates. With `native-back` too, the system's Back pops the router with
   its reverse animation through Dioxus Native's Back handler, and with nothing
   to pop falls to the platform (the app goes to the background on Android).
+  `use_mouse_history_buttons` works there too: the window hands it the mouse's
+  side buttons and the Back and Forward keys, animated as on a desktop web
+  view.
 
 - `use_mouse_history_buttons::<Route>()` connects the mouse's Back and
   Forward side buttons in a desktop app, where the router keeps history in

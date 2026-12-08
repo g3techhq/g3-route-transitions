@@ -43,8 +43,11 @@ impl<R: Clone + PartialEq> ForwardStack<R> {
 
     /// Starts a forward step and returns the route it lands on, when known.
     #[cfg_attr(
-        any(target_arch = "wasm32", target_os = "android", target_os = "ios"),
-        allow(dead_code, reason = "Only desktop web views listen.")
+        all(
+            not(feature = "native"),
+            any(target_arch = "wasm32", target_os = "android", target_os = "ios")
+        ),
+        allow(dead_code, reason = "Only desktop web views and Dioxus Native listen.")
     )]
     pub(crate) fn forward(&mut self) -> Option<R> {
         self.forwarding = true;
@@ -53,8 +56,11 @@ impl<R: Clone + PartialEq> ForwardStack<R> {
 
     /// The forward step did not happen after all.
     #[cfg_attr(
-        any(target_arch = "wasm32", target_os = "android", target_os = "ios"),
-        allow(dead_code, reason = "Only desktop web views listen.")
+        all(
+            not(feature = "native"),
+            any(target_arch = "wasm32", target_os = "android", target_os = "ios")
+        ),
+        allow(dead_code, reason = "Only desktop web views and Dioxus Native listen.")
     )]
     pub(crate) fn forward_cancelled(&mut self) {
         self.forwarding = false;
@@ -75,7 +81,8 @@ impl<R: Clone + PartialEq> ForwardStack<R> {
 ///
 /// Call it once from a layout beneath `Router<Route>`. It does nothing on the
 /// web, where the browser already handles the buttons, and on Android and
-/// iOS, which have no such buttons.
+/// iOS, which have no such buttons. On Dioxus Native (the `native` feature)
+/// the window hands it the buttons and the Back and Forward keys.
 pub fn use_mouse_history_buttons<Route>()
 where
     Route: Routable + RouteTransitions + PartialEq,
@@ -95,7 +102,40 @@ where
             .changed(left, navigator().can_go_forward());
     }
 
-    #[cfg(not(any(target_arch = "wasm32", target_os = "android", target_os = "ios")))]
+    // Dioxus Native runs no script: the window offers the buttons (and the
+    // Back and Forward keys) to the app's handlers before the page.
+    #[cfg(feature = "native")]
+    {
+        let back = navigator();
+        dioxus_native_dom::use_back_handler(move || {
+            if !back.can_go_back() {
+                return false;
+            }
+            spawn(async move {
+                crate::try_animated_back::<Route>().await;
+            });
+            true
+        });
+        let stack = forward.clone();
+        dioxus_native_dom::use_forward_handler(move || {
+            if !navigator().can_go_forward() {
+                return false;
+            }
+            let stack = stack.clone();
+            spawn(async move {
+                let next = stack.borrow_mut().forward();
+                if !animated_forward::<Route>(next).await {
+                    stack.borrow_mut().forward_cancelled();
+                }
+            });
+            true
+        });
+    }
+
+    #[cfg(all(
+        not(feature = "native"),
+        not(any(target_arch = "wasm32", target_os = "android", target_os = "ios"))
+    ))]
     {
         let stack = forward.clone();
         use_hook(move || {
@@ -124,7 +164,10 @@ where
             document::eval(DISPOSE_SCRIPT);
         });
     }
-    #[cfg(any(target_arch = "wasm32", target_os = "android", target_os = "ios"))]
+    #[cfg(all(
+        not(feature = "native"),
+        any(target_arch = "wasm32", target_os = "android", target_os = "ios")
+    ))]
     {
         let _ = &forward;
     }
@@ -132,7 +175,10 @@ where
 
 /// Goes forward one entry, animated as a navigation to `next` would be, or
 /// cross-faded when `next` is unknown. False when there was nowhere to go.
-#[cfg(not(any(target_arch = "wasm32", target_os = "android", target_os = "ios")))]
+#[cfg(any(
+    feature = "native",
+    not(any(target_arch = "wasm32", target_os = "android", target_os = "ios"))
+))]
 async fn animated_forward<Route>(next: Option<Route>) -> bool
 where
     Route: Routable + RouteTransitions,
@@ -163,7 +209,12 @@ where
 /// Reports side-button presses. The press is cancelled too, so the web view
 /// does not also act on it.
 #[cfg_attr(
-    any(target_arch = "wasm32", target_os = "android", target_os = "ios"),
+    any(
+        feature = "native",
+        target_arch = "wasm32",
+        target_os = "android",
+        target_os = "ios"
+    ),
     allow(dead_code, reason = "Only desktop web views listen.")
 )]
 const LISTEN_SCRIPT: &str = r#"
@@ -187,7 +238,12 @@ window[key] = {
 "#;
 
 #[cfg_attr(
-    any(target_arch = "wasm32", target_os = "android", target_os = "ios"),
+    any(
+        feature = "native",
+        target_arch = "wasm32",
+        target_os = "android",
+        target_os = "ios"
+    ),
     allow(dead_code, reason = "Only desktop web views listen.")
 )]
 const DISPOSE_SCRIPT: &str =
