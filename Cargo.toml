@@ -25,6 +25,10 @@ g3-native-plugins = { version = "0.4.0", default-features = false, optional = tr
 [features]
 default = []
 native-back = ["dep:g3-native-plugins", "g3-native-plugins/back-button"]
+# Hosted mode (the Dioxus fork's `dioxus-hosted`): the web build runs in the
+# WebView of a native host, whose Back plugin sends Back into the page as on
+# Android. Turns the native-back hooks on for that page.
+hosted = ["native-back", "g3-native-plugins/hosted-page"]
 # Log how long each phase of every animated navigation took, through `tracing`.
 timing = ["dioxus/logger"]
 

@@ -8,6 +8,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- A `hosted` feature, for an app whose web build runs in the WebView of a
+  native host (the Dioxus fork's `dioxus-hosted`): the native Back hooks work
+  in that page as on Android, through g3-native-plugins' hosted bridge. The
+  page asks the Navigation API whether there is anywhere to go back to, since
+  the web history cannot tell, so Back at the first page leaves the app.
+
 - `use_mouse_history_buttons::<Route>()` connects the mouse's Back and
   Forward side buttons in a desktop app, where the router keeps history in
   memory and the web view ignores them. Back animates as `try_animated_back`

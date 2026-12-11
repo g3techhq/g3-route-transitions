@@ -581,6 +581,15 @@ When the hook unmounts, it removes its listener from the page and stops
 intercepting Back, so the platform handles it again. With more than one hook
 mounted, the last to unmount does this.
 
+### In a hosted app
+
+An app built with the Dioxus fork's `dx build --android --hosted` runs its web
+build inside the WebView, beside a native host. Enable `hosted` on that web
+build (it brings `native-back`), and the same hook takes Android's Back there:
+the host's Back plugin raises `g3nativeback` in the page, as in a native
+build. Whether there is anywhere to go back to comes from the Navigation API
+(`navigation.canGoBack`), so Back on the first page leaves the app.
+
 ## Migrating from 0.4
 
 0.5 renames so that each name means one thing: `base` was both a layer and a

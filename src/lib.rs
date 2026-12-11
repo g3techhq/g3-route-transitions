@@ -1321,6 +1321,34 @@ where
     .await;
 }
 
+/// Whether there is a page to go back to.
+///
+/// The browser's history API cannot tell, so Dioxus's web history always says
+/// yes, and a page in a hosted WebView would hold Back at its first page
+/// instead of letting the app close. The Navigation API knows; it is in every
+/// Android WebView a hosted app runs in.
+fn can_go_back(navigator: &dioxus::router::Navigator) -> bool {
+    #[cfg(all(feature = "hosted", target_arch = "wasm32"))]
+    if let Some(answer) = navigation_can_go_back() {
+        return answer;
+    }
+    navigator.can_go_back()
+}
+
+/// `navigation.canGoBack`, where the browser has the Navigation API.
+#[cfg(all(feature = "hosted", target_arch = "wasm32"))]
+fn navigation_can_go_back() -> Option<bool> {
+    use web_sys::js_sys::Reflect;
+    let window: web_sys::wasm_bindgen::JsValue = web_sys::window()?.into();
+    let navigation = Reflect::get(&window, &"navigation".into()).ok()?;
+    if navigation.is_undefined() || navigation.is_null() {
+        return None;
+    }
+    Reflect::get(&navigation, &"canGoBack".into())
+        .ok()?
+        .as_bool()
+}
+
 /// Pop real router history with `current.transition_back()`.
 ///
 /// Calling `navigator().go_back()` directly changes the route before the old
@@ -1341,7 +1369,7 @@ where
 {
     pending::route_changes_landed().await;
     let navigator = navigator();
-    if !navigator.can_go_back() {
+    if !can_go_back(&navigator) {
         return false;
     }
     let current_route = router().current::<Route>();
@@ -1435,15 +1463,21 @@ done();
 /// such as restoring scroll after the destination has rendered.
 pub const NATIVE_BACK_TRANSITION_FINISHED_EVENT: &str = "g3routebacktransitionend";
 
-#[cfg(all(feature = "native-back", any(target_os = "android", target_os = "ios")))]
+#[cfg(all(
+    feature = "native-back",
+    any(target_os = "android", target_os = "ios", feature = "hosted")
+))]
 const NATIVE_BACK_EVENT_PLACEHOLDER: &str = "__G3_NATIVE_BACK_EVENT__";
 
-#[cfg(all(feature = "native-back", any(target_os = "android", target_os = "ios")))]
+#[cfg(all(
+    feature = "native-back",
+    any(target_os = "android", target_os = "ios", feature = "hosted")
+))]
 const NATIVE_BACK_FINISHED_EVENT_PLACEHOLDER: &str = "__G3_NATIVE_BACK_FINISHED_EVENT__";
 
 #[cfg(all(
     feature = "native-back",
-    any(target_os = "android", target_os = "ios", test)
+    any(target_os = "android", target_os = "ios", feature = "hosted", test)
 ))]
 const NATIVE_BACK_NAVIGATION_BRIDGE: &str = r#"
 const nativeBackEvent = "__G3_NATIVE_BACK_EVENT__";
@@ -1516,7 +1550,7 @@ await released;
 /// when the last hook that installed it unmounts.
 #[cfg(all(
     feature = "native-back",
-    any(target_os = "android", target_os = "ios", test)
+    any(target_os = "android", target_os = "ios", feature = "hosted", test)
 ))]
 const NATIVE_BACK_BRIDGE_DISPOSE: &str =
     r#"window[Symbol.for("g3-route-transitions.native-back")]?.dispose?.();"#;
@@ -1524,7 +1558,10 @@ const NATIVE_BACK_BRIDGE_DISPOSE: &str =
 /// Mounted native-back hooks. The bridge and the interception are shared by
 /// the whole page, so only the last hook to unmount tears them down: a layout
 /// that remounts can mount its new hook before the old one drops.
-#[cfg(all(feature = "native-back", any(target_os = "android", target_os = "ios")))]
+#[cfg(all(
+    feature = "native-back",
+    any(target_os = "android", target_os = "ios", feature = "hosted")
+))]
 static NATIVE_BACK_HOOKS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 /// Connect native Back from `g3-native-plugins` to [`try_animated_back`]:
@@ -1588,7 +1625,7 @@ pub fn use_native_back_navigation_with_layer<Route>(
 /// can be popped, or while `layer_open` is true.
 #[cfg(feature = "native-back")]
 #[cfg_attr(
-    not(any(target_os = "android", target_os = "ios")),
+    not(any(target_os = "android", target_os = "ios", feature = "hosted")),
     allow(
         clippy::extra_unused_type_parameters,
         reason = "The generic route parameter keeps the same API on every platform."
@@ -1598,7 +1635,7 @@ fn use_native_back<Route>(layer_open: bool)
 where
     Route: Routable + RouteTransitions,
 {
-    #[cfg(any(target_os = "android", target_os = "ios"))]
+    #[cfg(any(target_os = "android", target_os = "ios", feature = "hosted"))]
     {
         use g3_native_plugins::{BackButton, NativePlugins};
         use std::{cell::Cell, rc::Rc};
@@ -1623,7 +1660,7 @@ where
         dioxus::core::use_after_render({
             let intercept_at_root = intercept_at_root.clone();
             move || {
-                let intercepting = navigator.can_go_back() || intercept_at_root.get();
+                let intercepting = can_go_back(&navigator) || intercept_at_root.get();
                 let mut back_button = back_button.write();
                 let _ = back_button.prepare();
                 let _ = back_button.set_intercepting(intercepting);
@@ -1676,7 +1713,7 @@ where
         });
     }
 
-    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    #[cfg(not(any(target_os = "android", target_os = "ios", feature = "hosted")))]
     let _ = layer_open;
 }
 
@@ -2340,8 +2377,14 @@ mod tests {
             .split("fn use_native_back<Route>(layer_open: bool)")
             .nth(1)
             .expect("the hooks share one body");
-        assert!(hook.contains("#[cfg(any(target_os = \"android\", target_os = \"ios\"))]"));
-        assert!(hook.contains("#[cfg(not(any(target_os = \"android\", target_os = \"ios\")))]"));
+        // The web views take Back through the plugin (a hosted page's through
+        // its host's), and other targets not at all.
+        assert!(hook.contains(
+            "#[cfg(any(target_os = \"android\", target_os = \"ios\", feature = \"hosted\"))]"
+        ));
+        assert!(hook.contains(
+            "#[cfg(not(any(target_os = \"android\", target_os = \"ios\", feature = \"hosted\")))]"
+        ));
         assert!(!production_source.contains("native-back\", target_os = \"android\")"));
     }
 

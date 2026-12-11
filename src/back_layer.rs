@@ -10,7 +10,10 @@ static BACK_LAYERS: GlobalSignal<usize> = Signal::global(|| 0);
 /// Whether any [`use_native_back_layer`] is open. Reading it subscribes the
 /// caller.
 #[cfg_attr(
-    not(all(feature = "native-back", any(target_os = "android", target_os = "ios"))),
+    not(all(
+        feature = "native-back",
+        any(target_os = "android", target_os = "ios", feature = "hosted")
+    )),
     allow(dead_code, reason = "Read only by the native-back hook and tests.")
 )]
 pub(crate) fn back_layer_open() -> bool {
