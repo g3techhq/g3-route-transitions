@@ -1637,7 +1637,7 @@ where
 {
     #[cfg(any(target_os = "android", target_os = "ios", feature = "hosted"))]
     {
-        use g3_native_plugins::{BackButton, NativePlugins};
+        use g3_native_plugins::NativePlugins;
         use std::{cell::Cell, rc::Rc};
         // In-page layers (g3-ui sheets) hold Back too, so one open at a root
         // route closes on Back instead of the app exiting.
@@ -1646,11 +1646,10 @@ where
         // interception below is re-applied, whenever history changes.
         let _current_route: Route = use_route();
         let navigator = navigator();
-        let standalone = use_signal(BackButton::new);
-        let mut back_button = use_hook(|| {
+        let back_button = use_hook(|| {
             try_consume_context::<NativePlugins>()
                 .map(|plugins| plugins.back_button)
-                .unwrap_or(standalone)
+                .unwrap_or_default()
         });
         // The after-render callback is registered once, so it reads the
         // latest value from here.
@@ -1661,7 +1660,6 @@ where
             let intercept_at_root = intercept_at_root.clone();
             move || {
                 let intercepting = can_go_back(&navigator) || intercept_at_root.get();
-                let mut back_button = back_button.write();
                 let _ = back_button.prepare();
                 let _ = back_button.set_intercepting(intercepting);
             }
@@ -1680,11 +1678,7 @@ where
                 return;
             }
             let _ = document.eval(NATIVE_BACK_BRIDGE_DISPOSE.to_string());
-            // The signal may already be gone with its owner; then so is the
-            // plugin it held.
-            if let Ok(mut back_button) = back_button.try_write() {
-                let _ = back_button.set_intercepting(false);
-            }
+            let _ = back_button.set_intercepting(false);
         });
         use_future(move || async move {
             let script = NATIVE_BACK_NAVIGATION_BRIDGE
@@ -1703,7 +1697,7 @@ where
                 }
                 let navigated = try_animated_back::<Route>().await;
                 if !navigated {
-                    let _ = back_button.write().fall_through();
+                    let _ = back_button.fall_through();
                 }
                 let outcome = if navigated { "navigated" } else { "ignored" };
                 if bridge.send(outcome).is_err() {
