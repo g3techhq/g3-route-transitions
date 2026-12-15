@@ -17,7 +17,7 @@ greenside-partee, tawny and g3-stack use it.
 
 | Piece | Version | Reference |
 | --- | --- | --- |
-| Dioxus (router) | `=0.8.0-alpha.3`, from the fork via `[patch.crates-io]` | [Gateway3B/dioxus](https://github.com/Gateway3B/dioxus) (upstream `main` plus `g3:` commits), [dioxuslabs.com/learn/0.7](https://dioxuslabs.com/learn/0.7/), and g3-stack's `docs/dioxus/patterns.md` |
+| Dioxus (router) | `=0.8.0-alpha.4`, from the fork via `[patch.crates-io]` | [Gateway3B/dioxus](https://github.com/Gateway3B/dioxus) (upstream `main` plus `g3:` commits), [dioxuslabs.com/learn/0.7](https://dioxuslabs.com/learn/0.7/), and g3-stack's `docs/dioxus/patterns.md` |
 | g3-native-plugins (optional, `native-back`) | 0.4, from its `main` via `[patch.crates-io]` | Android Back and the iOS edge swipe |
 | Rust | edition 2024 | `rust-toolchain.toml` |
 
@@ -25,10 +25,10 @@ greenside-partee, tawny and g3-stack use it.
 Dioxus 0.7 and 0.8.** The README is the user-facing reference and must stay
 true; read it before changing behaviour.
 
-`main` builds on the Dioxus fork until Dioxus 0.8.0 is published; nothing is
-released to crates.io in between, because a release that only builds with a
-`[patch]` is broken for everyone else. Pin `dioxus` and `manganis` exactly
-(`=0.8.0-alpha.3`), and name shared crates by crates.io version with their
+Local builds use the Dioxus fork, but a release must build with upstream
+Dioxus from crates.io and no `[patch]`, because a release that only builds
+with one is broken for everyone else. Pin `dioxus` and `manganis` exactly
+(`=0.8.0-alpha.4`), and name shared crates by crates.io version with their
 remote under `[patch.crates-io]`, never `git = ..` directly: local builds
 override every patch with the sibling checkouts through
 `Projects/.cargo/config.toml`. While those overrides are active, leave
@@ -126,8 +126,7 @@ The script runs in the web view and talks to Rust through `dioxus.send` /
 
 - Releases publish from `publish-crates.yml` (crates.io trusted publishing),
   which skips an unchanged macros version. Do not run `cargo publish` by hand,
-  and do not release without the maintainer's go-ahead. Nothing is released
-  while `main` is on the Dioxus fork.
+  and do not release without the maintainer's go-ahead.
 - Commits follow Conventional Commits; lefthook checks them.
 
 ---
