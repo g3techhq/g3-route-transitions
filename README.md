@@ -44,17 +44,17 @@ instantly.
 ```toml
 [dependencies]
 dioxus = { version = "=0.8.0-alpha.4", features = ["router"] }
-g3-route-transitions = "0.6"
+g3-route-transitions = "0.7"
 ```
 
-0.6 builds against Dioxus `=0.8.0-alpha.4`. For Dioxus 0.7.9, use
+0.6 and later build against Dioxus `=0.8.0-alpha.4`. For Dioxus 0.7.9, use
 `g3-route-transitions = "0.5"`. The `hosted` feature is for hosted mode, which
 only the [Gateway3B fork](https://github.com/Gateway3B/dioxus) of Dioxus has.
 
 Enable `native-back` to animate the native Back action on Android and iOS:
 
 ```toml
-g3-route-transitions = { version = "0.6", features = ["native-back"] }
+g3-route-transitions = { version = "0.7", features = ["native-back"] }
 ```
 
 Enable `timing` in development to log where each navigation's time goes; see
@@ -458,7 +458,7 @@ Enable `timing` in a development build to log how long each phase of every
 animated navigation took:
 
 ```toml
-g3-route-transitions = { version = "0.6", features = ["timing"] }
+g3-route-transitions = { version = "0.7", features = ["timing"] }
 ```
 
 Each navigation logs one line at `info` level through `tracing`, with the
@@ -538,13 +538,13 @@ fn AppLayout() -> Element {
 }
 ```
 
-The hook prepares `g3-native-plugins`, reusing an existing
-`NativePluginsProvider` if the app has one. It takes over the native Back
-action (Android's Back gesture or key, and iOS's swipe in from the left screen
-edge) only while router history can be popped or an in-page layer holds it
-(below), and runs the same animated pop as `try_animated_back`. At the root,
-Android Back leaves the app and an iOS edge swipe does nothing, as usual. On
-the web the hook does nothing; use `use_browser_history_transitions` there.
+The hook prepares `g3-native-plugins`' Back handle itself. It takes over the
+native Back action (Android's Back gesture or key, and iOS's swipe in from the
+left screen edge) only while router history can be popped or an in-page layer
+holds it (below), and runs the same animated pop as `try_animated_back`. At
+the root, Android Back leaves the app and an iOS edge swipe does nothing, as
+usual. On the web the hook does nothing; use `use_browser_history_transitions`
+there.
 
 The iOS swipe is not interactive: the pop starts once the finger lifts past
 the edge threshold. iOS web views run View Transitions from iOS 18; on

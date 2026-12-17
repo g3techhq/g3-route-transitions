@@ -4,7 +4,14 @@ All notable changes to `g3-route-transitions` are documented here. The format fo
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.7.0] - 2026-12-17
+
+### Changed
+
+- **Breaking:** `native-back` uses g3-native-plugins 0.7, which has no
+  `NativePlugins` context; the hooks make the Back handle themselves. An app
+  on 0.7 must use g3-native-plugins 0.7 too, or it builds two copies of the
+  plugins.
 
 ## [0.6.0] - 2026-12-14
 

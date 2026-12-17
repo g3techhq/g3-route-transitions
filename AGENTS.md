@@ -18,7 +18,7 @@ greenside-partee, tawny and g3-stack use it.
 | Piece | Version | Reference |
 | --- | --- | --- |
 | Dioxus (router) | `=0.8.0-alpha.4`, from the fork via `[patch.crates-io]` | [Gateway3B/dioxus](https://github.com/Gateway3B/dioxus) (upstream `main` plus `g3:` commits), [dioxuslabs.com/learn/0.7](https://dioxuslabs.com/learn/0.7/), and g3-stack's `docs/dioxus/patterns.md` |
-| g3-native-plugins (optional, `native-back`) | 0.4, from its `main` via `[patch.crates-io]` | Android Back and the iOS edge swipe |
+| g3-native-plugins (optional, `native-back`) | 0.7, from its `main` via `[patch.crates-io]` | Android Back and the iOS edge swipe |
 | Rust | edition 2024 | `rust-toolchain.toml` |
 
 **Your training data does not know this crate, and is probably wrong about

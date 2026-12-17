@@ -1576,9 +1576,9 @@ static NATIVE_BACK_HOOKS: std::sync::atomic::AtomicUsize = std::sync::atomic::At
 /// does nothing, as it would in any other app. On other targets the
 /// hook does nothing; see [`use_browser_history_transitions`] for the web.
 ///
-/// Enable the crate's `native-back` feature to use this hook. It reuses the
-/// nearest `NativePluginsProvider` when present and otherwise owns a standalone
-/// Back plugin, so no handwritten Rust/JavaScript connector is required.
+/// Enable the crate's `native-back` feature to use this hook. It drives
+/// g3-native-plugins' Back handle itself, so no handwritten Rust/JavaScript
+/// connector is required.
 ///
 /// Higher-priority UI may claim the cancelable `g3nativeback` window event by
 /// synchronously calling `preventDefault()`. See
@@ -1637,7 +1637,6 @@ where
 {
     #[cfg(any(target_os = "android", target_os = "ios", feature = "hosted"))]
     {
-        use g3_native_plugins::NativePlugins;
         use std::{cell::Cell, rc::Rc};
         // In-page layers (g3-ui sheets) hold Back too, so one open at a root
         // route closes on Back instead of the app exiting.
@@ -1646,11 +1645,7 @@ where
         // interception below is re-applied, whenever history changes.
         let _current_route: Route = use_route();
         let navigator = navigator();
-        let back_button = use_hook(|| {
-            try_consume_context::<NativePlugins>()
-                .map(|plugins| plugins.back_button)
-                .unwrap_or_default()
-        });
+        let back_button = g3_native_plugins::BackButton::new();
         // The after-render callback is registered once, so it reads the
         // latest value from here.
         let intercept_at_root = use_hook(|| Rc::new(Cell::new(layer_open)));
