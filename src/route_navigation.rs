@@ -49,9 +49,11 @@ pub type NavigationFuture = Pin<Box<dyn Future<Output = ()>>>;
 /// }
 /// ```
 ///
-/// Each future belongs to the task that awaits it, as [`animated_navigate`]'s
-/// does: spawn it from a component that stays mounted, or accept that code
-/// after it may not run.
+/// Spawn the futures with `spawn`, from a component beneath `Router::<Route>`:
+/// they look the router up when first polled, so `spawn_forever` (the root
+/// scope, above the router) panics. Each future belongs to the task that
+/// awaits it, as [`animated_navigate`]'s does, so code after it may not run
+/// once the navigation unmounts the spawning component.
 #[derive(Clone, Copy)]
 pub struct RouteNavigation {
     navigate: fn(&str) -> Option<NavigationFuture>,
