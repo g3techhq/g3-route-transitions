@@ -6,8 +6,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-Becomes 0.7.1: additions only, so apps on `g3-route-transitions = "0.7"` take
-it without a change.
+## [0.7.1] - 2026-12-18
 
 ### Added
 
