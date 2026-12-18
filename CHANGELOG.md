@@ -6,6 +6,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+Becomes 0.7.1: additions only, so apps on `g3-route-transitions = "0.7"` take
+it without a change.
+
 ### Added
 
 - `use_route_navigation()` and `RouteNavigation`: animated navigation to a
