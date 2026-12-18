@@ -275,9 +275,13 @@ while (!disposed) {
 /// swipe), so the two animations never stack. Traversals started by
 /// [`try_animated_back`] are not animated a second time.
 ///
-/// Only web builds are affected; elsewhere the hook does nothing. It wraps the
-/// history the renderer provides, so a base path, hash routing, and scroll
-/// restoration keep working.
+/// Only web builds animate the traversals; elsewhere that part does nothing.
+/// It wraps the history the renderer provides, so a base path, hash routing,
+/// and scroll restoration keep working.
+///
+/// On every platform the hook also registers `Route` for
+/// [`use_route_navigation`], which component libraries use to animate
+/// navigation to a destination they hold only as a `NavigationTarget`.
 ///
 /// A component that re-renders for an unrelated reason in the brief window
 /// between the traversal and the snapshot sees the new route early, since the
@@ -285,10 +289,12 @@ while (!disposed) {
 ///
 /// [`try_animated_back`]: crate::try_animated_back
 /// [`animated_navigate`]: crate::animated_navigate
+/// [`use_route_navigation`]: crate::use_route_navigation
 pub fn use_browser_history_transitions<Route>()
 where
     Route: Routable + RouteTransitions,
 {
+    crate::route_navigation::use_provide_route_navigation::<Route>();
     #[cfg(target_arch = "wasm32")]
     web::use_browser_history_transitions::<Route>();
 }

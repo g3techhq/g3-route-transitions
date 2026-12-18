@@ -437,6 +437,33 @@ handler on the page being left is dropped when the navigation unmounts that
 page, and code after its `.await` does not run. Do follow-up work on the
 destination page, or from a component that stays mounted.
 
+### From a component library
+
+A library that takes destinations as a `NavigationTarget` (what `Route`
+converts into) cannot name the app's `Route`, so it cannot call
+`animated_navigate`. `use_browser_history_transitions::<Route>()` also
+registers `Route` for it, on every platform, and the library reads the
+registration with `use_route_navigation()` while rendering:
+
+```rust,ignore
+let animated = use_route_navigation(); // Option<RouteNavigation>
+
+// In a click handler:
+match animated.and_then(|nav| nav.navigate(&target)) {
+    Some(navigation) => { spawn(navigation); }
+    None => { navigator().push(target); } // external, or not a Route path
+}
+```
+
+- **`navigate(&target)`** parses an internal target as `Route` and returns
+  `animated_navigate`'s future, or `None` for an external target or a path
+  that is not a `Route`.
+- **`back_or_navigate(fallback)`** behaves like `animated_back_or_navigate`.
+  A fallback that is not a `Route` path replaces the current entry without
+  animation.
+
+g3-ui uses this for `to:` destinations and `BackButton`.
+
 ### Drawing a long page after the slide
 
 A navigation animates only once the new page has rendered, so whatever the

@@ -4,6 +4,16 @@ All notable changes to `g3-route-transitions` are documented here. The format fo
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `use_route_navigation()` and `RouteNavigation`: animated navigation to a
+  `NavigationTarget`, for component libraries that cannot name the app's
+  `Route`. `use_browser_history_transitions::<Route>()` registers `Route` for
+  it on every platform (previously the hook did nothing outside the web), so
+  apps that already call it need no change.
+
 ## [0.7.0] - 2026-12-17
 
 ### Changed
