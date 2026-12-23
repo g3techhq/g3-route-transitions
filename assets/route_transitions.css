@@ -215,6 +215,35 @@ html[data-route-transition="dismiss-sheet"]::view-transition-image-pair(page) {
     );
 }
 
+/* The runtime writes these to <html> as a page change starts, and only the
+   snapshots read them. Were they inherited, every element of the page would take
+   part in that style change and hold the first frame back: by 60 ms on a fast
+   device, and by several times that on a slow one. So they are handed down the
+   pseudo tree by name instead. */
+@property --route-transition-surface-image { syntax: "*"; inherits: false; }
+@property --route-transition-surface-position { syntax: "*"; inherits: false; }
+@property --route-transition-surface-size { syntax: "*"; inherits: false; }
+@property --route-transition-surface-repeat { syntax: "*"; inherits: false; }
+html[data-route-transition]::view-transition,
+html[data-route-transition]::view-transition-group(page),
+html[data-route-transition]::view-transition-image-pair(page) {
+    --route-transition-surface-image: inherit;
+    --route-transition-surface-position: inherit;
+    --route-transition-surface-size: inherit;
+    --route-transition-surface-repeat: inherit;
+}
+
+/* A page may paint more than a color. Holding its images still behind the pair
+   keeps a cross-fade from dipping through the plain color, and a push from
+   uncovering it. */
+html[data-route-transition="forward"]::view-transition-image-pair(page),
+html[data-route-transition="backward"]::view-transition-image-pair(page) {
+    background-image: var(--route-transition-surface-image, none);
+    background-position: var(--route-transition-surface-position, 0 0);
+    background-size: var(--route-transition-surface-size, auto);
+    background-repeat: var(--route-transition-surface-repeat, repeat);
+}
+
 /* UIKit presents a sheet over a dimming view. When the presenting page scales
    down, the newly exposed area should therefore match that dimmed page rather
    than reveal the host document or the undimmed app surface. */

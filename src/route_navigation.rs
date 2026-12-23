@@ -12,7 +12,7 @@ use std::{future::Future, pin::Pin};
 
 use dioxus::prelude::*;
 
-use crate::{RouteTransitions, animated_navigate, try_animated_back};
+use crate::{RouteTransitions, animated_navigate, back_to_page};
 
 /// A navigation future. It is not `Send`: hand it to Dioxus's `spawn`.
 pub type NavigationFuture = Pin<Box<dyn Future<Output = ()>>>;
@@ -126,7 +126,7 @@ where
     Route: Routable + RouteTransitions,
 {
     Box::pin(async move {
-        if try_animated_back::<Route>().await {
+        if back_to_page::<Route>().await {
             return;
         }
         let Some(fallback) = fallback else {

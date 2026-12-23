@@ -224,8 +224,11 @@ two `plain` routes slides forward but cross-fades back. Two unrelated
 `stack_page`s cross-fade forward but slide back. Give drill-down
 destinations `layer = stack_page` (or `sheet`) when Back should match.
 
-When `animated_back_or_navigate` has no history to pop (after a deep link,
-for example), it navigates to `fallback` using the forward rules above.
+When `animated_back_or_navigate` has no page of the app behind it (after a deep
+link, on a page opened in a tab of its own, or one reached from another site), it
+navigates to `fallback` using the forward rules above. In a browser that comes from
+the Navigation API; one without it is taken to have a page behind it as soon as its
+history has a second entry.
 
 ## What moves: snapshot regions
 
@@ -386,8 +389,9 @@ platform-specific value with `html[data-route-transition-platform="ios"]` or
 
 The runtime sets `--route-transition-document-bg`,
 `--route-transition-surface-bg`, `--route-transition-incoming-surface-bg`, and
-`--route-transition-clip-radius` during each transition. Do not set these
-yourself.
+`--route-transition-clip-radius` during each transition, and
+`--route-transition-surface-image`, `-position`, `-size` and `-repeat` when the
+page's background has images. Do not set these yourself.
 
 ### Global styles
 

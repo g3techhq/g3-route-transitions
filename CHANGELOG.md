@@ -6,6 +6,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- In a browser, a visible Back button on a page opened from a link in its own tab, or
+  reached from another site, goes to its fallback. It did nothing, or left the app: the
+  web history always claimed a page to go back to. `animated_back_or_navigate` asks the
+  Navigation API now, as hosted apps do, and does not count the entry of a closed g3-ui
+  sheet as a page. `try_animated_back` returns `false` there. Without that API, only a
+  history of length one is known to have nothing behind it.
+- A page background with images (gradients, a pattern, a drawing) stays in place
+  during a page transition. Only its color was kept behind the moving pages, so a
+  Material fade dipped through the plain color. The page itself does not inherit the
+  copied images, so the transition starts no later for them.
+
 ## [0.7.1] - 2026-12-18
 
 ### Added

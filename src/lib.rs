@@ -701,6 +701,16 @@ const dxRouteTransitionPaintContext = () => {
     }
 
     root.style.setProperty("--route-transition-surface-bg", surfaceBackground);
+    // A page may paint images over its color: gradients, a pattern, a drawing.
+    const surfaceStyle = surface && window.getComputedStyle(surface);
+    if (surfaceStyle && surfaceStyle.backgroundImage !== "none") {
+        for (const part of ["image", "position", "size", "repeat"]) {
+            root.style.setProperty(
+                `--route-transition-surface-${part}`,
+                surfaceStyle.getPropertyValue(`background-${part}`),
+            );
+        }
+    }
     root.style.setProperty("--route-transition-document-bg", documentBackground);
     root.style.setProperty("--route-transition-clip-radius", clipRadius);
 };
@@ -1085,7 +1095,9 @@ try {
         delete document.documentElement.dataset.routeTransitionPlatform;
         delete document.documentElement.dataset.routeTransitionFrom;
         delete document.documentElement.dataset.routeTransitionTo;
-        document.documentElement.style.removeProperty("--route-transition-surface-bg");
+        for (const part of ["bg", "image", "position", "size", "repeat"]) {
+            document.documentElement.style.removeProperty(`--route-transition-surface-${part}`);
+        }
         document.documentElement.style.removeProperty("--route-transition-incoming-surface-bg");
         document.documentElement.style.removeProperty("--route-transition-document-bg");
         document.documentElement.style.removeProperty("--route-transition-clip-radius");
@@ -1323,32 +1335,67 @@ where
     .await;
 }
 
-/// Whether there is a page to go back to.
+/// Whether there is an entry to go back to.
 ///
-/// The browser's history API cannot tell, so Dioxus's web history always says
-/// yes, and a page in a hosted WebView would hold Back at its first page
-/// instead of letting the app close. The Navigation API knows; it is in every
-/// Android WebView a hosted app runs in.
+/// Dioxus's web history always says yes, since the history API cannot tell. A page
+/// opened from a link in a tab of its own would then have a Back button that does
+/// nothing, and a hosted app would hold Back at its first page instead of closing.
 fn can_go_back(navigator: &dioxus::router::Navigator) -> bool {
-    #[cfg(all(feature = "hosted", target_arch = "wasm32"))]
-    if let Some(answer) = navigation_can_go_back() {
+    #[cfg(target_arch = "wasm32")]
+    if let Some(answer) = browser::can_go_back() {
         return answer;
     }
     navigator.can_go_back()
 }
 
-/// `navigation.canGoBack`, where the browser has the Navigation API.
-#[cfg(all(feature = "hosted", target_arch = "wasm32"))]
-fn navigation_can_go_back() -> Option<bool> {
-    use web_sys::js_sys::Reflect;
-    let window: web_sys::wasm_bindgen::JsValue = web_sys::window()?.into();
-    let navigation = Reflect::get(&window, &"navigation".into()).ok()?;
-    if navigation.is_undefined() || navigation.is_null() {
-        return None;
+/// Whether an entry behind this one shows another page. An open or closed g3-ui
+/// sheet leaves an entry at its page's own address, which is no page to go back to.
+fn page_behind() -> bool {
+    #[cfg(target_arch = "wasm32")]
+    if let Some(answer) = browser::page_behind() {
+        return answer;
     }
-    Reflect::get(&navigation, &"canGoBack".into())
-        .ok()?
-        .as_bool()
+    true
+}
+
+/// What the browser knows about its history. The Navigation API lists the app's own
+/// entries only, so a page reached from another site has nothing behind it either.
+#[cfg(target_arch = "wasm32")]
+mod browser {
+    use web_sys::js_sys::{Array, Function, Reflect};
+    use web_sys::wasm_bindgen::{JsCast, JsValue};
+
+    fn get(target: &JsValue, name: &str) -> Option<JsValue> {
+        let value = Reflect::get(target, &name.into()).ok()?;
+        (!value.is_undefined() && !value.is_null()).then_some(value)
+    }
+
+    fn navigation() -> Option<JsValue> {
+        get(&web_sys::window()?.into(), "navigation")
+    }
+
+    /// `None` where only the length of the history is known, and it is not one.
+    pub(super) fn can_go_back() -> Option<bool> {
+        if let Some(navigation) = navigation() {
+            return get(&navigation, "canGoBack")?.as_bool();
+        }
+        let history = get(&web_sys::window()?.into(), "history")?;
+        (get(&history, "length")?.as_f64()? <= 1.0).then_some(false)
+    }
+
+    pub(super) fn page_behind() -> Option<bool> {
+        let navigation = navigation()?;
+        let current = get(&navigation, "currentEntry")?;
+        let (here, url) = (get(&current, "index")?.as_f64()?, get(&current, "url")?);
+        let entries: Function = get(&navigation, "entries")?.dyn_into().ok()?;
+        let entries = Array::from(&entries.call0(&navigation).ok()?);
+        Some(
+            entries
+                .iter()
+                .take(here as usize)
+                .any(|entry| get(&entry, "url").is_some_and(|behind| behind != url)),
+        )
+    }
 }
 
 /// Pop real router history with `current.transition_back()`.
@@ -1386,8 +1433,8 @@ where
 }
 
 /// Pop real router history like [`try_animated_back`], or, when there is no
-/// previous entry (for example after a deep link), navigate to `fallback` with
-/// [`animated_navigate`].
+/// page of the app behind this one (after a deep link, or on a page opened from
+/// another site), navigate to `fallback` with [`animated_navigate`].
 ///
 /// Use this for visible Back buttons. When falling back, the transition comes
 /// from the forward rules (`current.transition_to(&fallback)`), so a stack
@@ -1397,9 +1444,19 @@ pub async fn animated_back_or_navigate<Route>(fallback: Route)
 where
     Route: Routable + RouteTransitions,
 {
-    if !try_animated_back::<Route>().await {
+    if !back_to_page::<Route>().await {
         animated_navigate(fallback).await;
     }
+}
+
+/// [`try_animated_back`] for a visible Back button, which must always lead away from
+/// its page: `false` too when only entries of this same page are behind it.
+pub(crate) async fn back_to_page<Route>() -> bool
+where
+    Route: Routable + RouteTransitions,
+{
+    pending::route_changes_landed().await;
+    page_behind() && try_animated_back::<Route>().await
 }
 
 /// False until the transition that brought this component in has finished,
@@ -1933,7 +1990,9 @@ mod tests {
         assert!(script.contains("--route-transition-incoming-surface-bg"));
         assert!(script.contains("--route-transition-document-bg"));
         assert!(script.contains("--route-transition-clip-radius"));
-        assert!(script.contains("style.removeProperty(\"--route-transition-surface-bg\")"));
+        // Set only for a page with images, but always cleared.
+        assert!(script.contains(r#"["bg", "image", "position", "size", "repeat"]"#));
+        assert!(script.contains("style.removeProperty(`--route-transition-surface-${part}`)"));
         assert!(
             script.contains("style.removeProperty(\"--route-transition-incoming-surface-bg\")"),
         );
@@ -2656,6 +2715,7 @@ mod tests {
             "async fn navigate_from<",
             "pub async fn try_animated_back<",
             "pub async fn animated_back_or_navigate<",
+            "async fn back_to_page<",
         ] {
             let body = source
                 .split(helper)
